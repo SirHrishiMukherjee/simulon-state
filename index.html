@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Statehood Stability Simulator</title>
+<style>
+  :root{
+    --bg:#0b0f14; --panel:#121923; --ink:#e8f0ff; --muted:#a9b7c6; --accent:#7dd3fc; --accent2:#c4b5fd; --good:#34d399; --bad:#f87171;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:linear-gradient(120deg,#0b0f14,#0e1726);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,Helvetica,Arial,"Apple Color Emoji","Segoe UI Emoji";}
+  header{padding:20px 24px;display:flex;gap:16px;align-items:center;justify-content:space-between;border-bottom:1px solid #223045;background:rgba(8,12,18,.6);backdrop-filter: blur(4px);position:sticky;top:0;z-index:10}
+  h1{font-size:20px;letter-spacing:.3px;margin:0;font-weight:700}
+  .wrap{display:grid;grid-template-columns:360px 1fr;gap:18px;padding:18px;min-height:calc(100dvh - 72px)}
+  @media (max-width: 980px){.wrap{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid #263447;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+  .controls{padding:18px}
+  .controls h2{margin:0 0 8px;font-size:14px;color:var(--muted);font-weight:600}
+  .row{margin:14px 0}
+  .row label{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:6px}
+  input[type="range"]{width:100%}
+  .pill{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;background:#0f172a;border:1px solid #233246;color:var(--muted);font-size:12px}
+  .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:12px 18px;border-top:1px dashed #243243}
+  .kpi{background:#0f1622;border:1px solid #223146;border-radius:12px;padding:10px}
+  .kpi h3{margin:0 0 6px;font-size:12px;color:var(--muted);font-weight:600}
+  .kpi .val{font-size:20px;font-weight:700}
+  .good{color:var(--good)} .bad{color:var(--bad)}
+  .canvasCard{padding:12px 12px 4px}
+  canvas{width:100%;height:420px;background:radial-gradient(1200px 420px at 20% 10%, rgba(125,211,252,.06), transparent),
+                         radial-gradient(800px 360px at 80% 80%, rgba(196,181,253,.08), transparent);border-radius:14px}
+  .legend{display:flex;flex-wrap:wrap;gap:10px;padding:8px 12px 14px}
+  .legend .key{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+  .chip{width:12px;height:3px;border-radius:2px}
+  .g{background:var(--good)} .r{background:var(--bad)} .b{background:var(--accent2)} .y{background:var(--accent)}
+  .actions{display:flex;gap:8px;padding:10px 12px 16px;border-top:1px dashed #243243}
+  button{all:unset;background:linear-gradient(180deg,#1e293b,#0f172a);border:1px solid #243243;padding:8px 12px;border-radius:10px;cursor:pointer}
+  button.primary{background:linear-gradient(180deg,#1f7dd1,#14539c);border-color:#1c5aa5}
+  button:active{transform:translateY(1px)}
+  .readout{padding:10px 18px 18px;line-height:1.5;color:var(--muted);font-size:13px}
+  code.block{display:block;background:#0e1522;border:1px solid #263447;border-radius:12px;padding:12px;white-space:pre-wrap}
+  .diag{display:grid;grid-template-columns:1fr;gap:8px;padding:12px 18px;border-top:1px dashed #243243}
+  .test{display:flex;justify-content:space-between;align-items:center;background:#0f1622;border:1px solid #223146;border-radius:10px;padding:8px 10px;font-size:13px}
+  .pass{color:var(--good)} .fail{color:var(--bad)}
+</style>
+</head>
+<body>
+  <header>
+    <h1>Statehood Stability Simulator</h1>
+    <span class="pill">Centralization → Stability vs Risk · AI Governance Projection</span>
+  </header>
+
+  <div class="wrap">
+    <!-- Controls -->
+    <section class="card">
+      <div class="controls">
+        <h2>Parameters</h2>
+        <div class="row">
+          <label>
+            <span>Centralization <strong id="lblC">0.60</strong></span>
+            <span class="pill">0 = decentralized · 1 = fully centralized</span>
+          </label>
+          <input id="centralization" type="range" min="0" max="1" step="0.01" value="0.60"/>
+        </div>
+        <div class="row">
+          <label>
+            <span>AI Governance Level <strong id="lblAI">0.40</strong></span>
+            <span class="pill">0 = none · 1 = pervasive</span>
+          </label>
+          <input id="ai" type="range" min="0" max="1" step="0.01" value="0.40"/>
+        </div>
+        <div class="row">
+          <label>
+            <span>Environmental Stress <strong id="lblStress">0.35</strong></span>
+            <span class="pill">crisis load applied to stability</span>
+          </label>
+          <input id="stress" type="range" min="0" max="1" step="0.01" value="0.35"/>
+        </div>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><h3>Stability</h3><div class="val" id="kStab">—</div></div>
+        <div class="kpi"><h3>Risk</h3><div class="val" id="kRisk">—</div></div>
+        <div class="kpi"><h3>Zone</h3><div class="val" id="kZone">—</div></div>
+      </div>
+      <div class="actions">
+        <button id="play" class="primary">Play Scenario Sweep</button>
+        <button id="snap">Snapshot PNG</button>
+        <button id="reset">Reset</button>
+      </div>
+      <div class="readout" id="readout"></div>
+      <div class="diag">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong style="color:var(--muted)">Diagnostics</strong>
+          <button id="runTests">Run Tests</button>
+        </div>
+        <div id="testResults"></div>
+      </div>
+    </section>
+
+    <!-- Chart -->
+    <section class="card canvasCard">
+      <canvas id="chart" width="1100" height="460"></canvas>
+      <div class="legend">
+        <div class="key"><span class="chip g"></span>Stability</div>
+        <div class="key"><span class="chip b"></span>AI‑enhanced Stability</div>
+        <div class="key"><span class="chip r"></span>Risk of Catastrophic Collapse</div>
+        <div class="key"><span class="chip y"></span>Centralization (cursor)</div>
+      </div>
+    </section>
+  </div>
+
+  <section class="card" style="margin:0 18px 18px">
+    <div class="readout">
+      <h3 style="margin:10px 0 6px">SimuLang Mapping (symbolic sketch)</h3>
+      <code class="block">coeternal statehood := ∞;
+
+posit governance centralization ∈ [0..1];
+posit ai ∈ [0..1];
+posit stress ∈ [0..1];
+
+// Stability curve (Gaussian around μ=0.60) with AI bump near 0.85 scaled by ai
+stability(c, ai) := 0.2 + 0.8 * exp(-((c - 0.60)^2) / 0.05) + 0.15*ai*exp(-((c - 0.85)^2)/0.01);
+
+// Risk curve (logistic centered at 0.40)
+risk(c) := 1 / (1 + exp(-(c - 0.40)*5));
+
+// Environmental stress reduces stability proportionally
+stability_eff := clamp(stability(centralization, ai) * (1 - 0.8*stress), 0, 1);
+
+zone := if stability_eff > risk(centralization) then "stability-dominant" else "risk-dominant";
+print(zone);
+      </code>
+    </div>
+  </section>
+
+<script>
+// === Math helpers ===
+const gaussian = (x, mu, sigma2) => Math.exp(-((x-mu)**2)/sigma2);
+const logistic = (x, x0, k) => 1/(1+Math.exp(-(x-x0)*k));
+
+function stabilityBase(c){ return 0.2 + 0.8*gaussian(c,0.60,0.05); }
+function stabilityAI(c, ai){ return stabilityBase(c) + 0.15*ai*gaussian(c,0.85,0.01); }
+function risk(c){ return logistic(c,0.40,5); }
+function applyStress(stab, stress){ return Math.max(0, Math.min(1, stab*(1-0.8*stress))); }
+
+// === DOM refs ===
+const elC = document.getElementById('centralization');
+const elAI = document.getElementById('ai');
+const elStress = document.getElementById('stress');
+const lblC = document.getElementById('lblC');
+const lblAI = document.getElementById('lblAI');
+const lblStress = document.getElementById('lblStress');
+const kStab = document.getElementById('kStab');
+const kRisk = document.getElementById('kRisk');
+const kZone = document.getElementById('kZone');
+const readout = document.getElementById('readout');
+const canvas = document.getElementById('chart');
+const ctx = canvas.getContext('2d');
+const playBtn = document.getElementById('play');
+const snapBtn = document.getElementById('snap');
+const resetBtn = document.getElementById('reset');
+const runTestsBtn = document.getElementById('runTests');
+const testResults = document.getElementById('testResults');
+
+// autoplay state
+let anim = null;      // rAF handle
+let holdTimer = null; // setTimeout handle
+let playing = false;  // toggle state
+
+function fmt(x){ return (Math.round(x*100)/100).toFixed(2); }
+
+// === Drawing ===
+function draw(){
+  const c = parseFloat(elC.value); const ai = parseFloat(elAI.value); const stress = parseFloat(elStress.value);
+  lblC.textContent = fmt(c); lblAI.textContent = fmt(ai); lblStress.textContent = fmt(stress);
+
+  const W = canvas.width, H = canvas.height; ctx.clearRect(0,0,W,H);
+  // axes
+  ctx.save();
+  ctx.translate(60,H-40); // origin left-bottom
+  const plotW = W-90, plotH = H-80;
+  ctx.strokeStyle = '#263447'; ctx.lineWidth = 1; ctx.strokeRect(0,-plotH,plotW,plotH);
+  // grid
+  ctx.strokeStyle = 'rgba(100,130,160,.25)';
+  for(let i=0;i<=10;i++){ const x=i*plotW/10; ctx.beginPath(); ctx.moveTo(x,-plotH); ctx.lineTo(x,0); ctx.stroke(); }
+  for(let i=0;i<=6;i++){ const y=i*plotH/6; ctx.beginPath(); ctx.moveTo(0,-y); ctx.lineTo(plotW,-y); ctx.stroke(); }
+
+  // helpers
+  const X = t=>  t*plotW; // t in [0,1]
+  const Y = v=> -v*plotH; // v in [0,1]
+
+  // curves
+  const path = (fn, color)=>{ ctx.beginPath(); for(let i=0;i<=400;i++){ const t=i/400; const y=fn(t); const px=X(t), py=Y(y); if(i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);} ctx.strokeStyle=color; ctx.lineWidth=2; ctx.stroke(); };
+
+  const baseStab = t=> applyStress(stabilityBase(t), parseFloat(elStress.value));
+  const aiStab = t=> applyStress(stabilityAI(t, parseFloat(elAI.value)), parseFloat(elStress.value));
+  const riskFn = t=> risk(t);
+
+  // shaded zones stability>risk (green) / risk>stability (red)
+  ctx.save();
+  for(let i=0;i<400;i++){
+    const t1=i/400, t2=(i+1)/400; const s1=aiStab(t1), r1=riskFn(t1); const s2=aiStab(t2), r2=riskFn(t2);
+    ctx.fillStyle = (s1>r1 && s2>r2)? 'rgba(52,211,153,.10)': 'rgba(248,113,113,.10)';
+    const yTop = Math.max(s1,r1, s2, r2);
+    const yBot = Math.min(s1,r1, s2, r2);
+    ctx.fillRect(X(t1), Y(yTop), X(t2)-X(t1), Y(yBot) - Y(yTop));
+  }
+  ctx.restore();
+
+  // draw curves
+  path(baseStab, '#34d399');
+  ctx.setLineDash([6,4]); path(aiStab, '#c4b5fd'); ctx.setLineDash([]);
+  path(riskFn, '#f87171');
+
+  // cursor for current centralization
+  const curX = X(c);
+  ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth=1.5; ctx.setLineDash([4,6]); ctx.beginPath(); ctx.moveTo(curX,-plotH); ctx.lineTo(curX,0); ctx.stroke(); ctx.setLineDash([]);
+
+  // axis labels
+  ctx.fillStyle = '#a9b7c6'; ctx.font = '12px Inter, system-ui';
+  ctx.fillText('0', -12, 0); ctx.fillText('1', plotW-6, 0); ctx.fillText('0', -18, -0); ctx.fillText('1', -18, -plotH+4);
+  ctx.restore();
+
+  // KPIs
+  const sNow = aiStab(c); const rNow = riskFn(c); const zone = sNow>rNow? 'Stability' : 'Risk';
+  kStab.innerHTML = `<span class="${sNow>rNow?'good':''}">${fmt(sNow)}</span>`;
+  kRisk.innerHTML = `<span class="${rNow>sNow?'bad':''}">${fmt(rNow)}</span>`;
+  kZone.textContent = zone;
+
+  // narrative
+  readout.innerHTML = zone==='Stability'
+    ? `At centralization <b>${fmt(c)}</b> with AI level <b>${fmt(ai)}</b> and stress <b>${fmt(stress)}</b>, the system sits in a <b>stability-dominant</b> regime. Policy can afford experimentation; diversify authority to avoid brittleness.`
+    : `At centralization <b>${fmt(c)}</b> with AI level <b>${fmt(ai)}</b> and stress <b>${fmt(stress)}</b>, the system is in a <b>risk-dominant</b> regime. Consider decentralization, transparency, or AI guardrails to reduce collapse risk.`;
+}
+
+// init
+[elC, elAI, elStress].forEach(el=> el.addEventListener('input', draw));
+draw();
+
+// === Autoplay controls ===
+function stopAuto(){
+  if(anim){ cancelAnimationFrame(anim); anim = null; }
+  if(holdTimer){ clearTimeout(holdTimer); holdTimer = null; }
+  playing = false;
+  playBtn.textContent = 'Play Scenario Sweep';
+  playBtn.classList.add('primary');
+}
+
+function startAuto(){
+  playing = true;
+  playBtn.textContent = 'Pause';
+  playBtn.classList.remove('primary');
+  const phases = [
+    {name:'City-State Resurgence', target:0.40, ai:0.45, stress:0.30, hold:900},
+    {name:'Enhanced Nation-State', target:0.62, ai:0.55, stress:0.35, hold:900},
+    {name:'Supranational Governance', target:0.72, ai:0.75, stress:0.30, hold:900},
+    {name:'Corporate/Network Governance', target:0.85, ai:0.85, stress:0.35, hold:900}
+  ];
+  let i=0;
+  function step(){
+    if(!playing) return;
+    const p = phases[i];
+    const c = parseFloat(elC.value);
+    const done = Math.abs(c - p.target) < 0.002;
+    if(!done){
+      elC.value = String((c*0.94 + p.target*0.06).toFixed(3));
+      elAI.value = String((parseFloat(elAI.value)*0.96 + p.ai*0.04).toFixed(3));
+      elStress.value = String((parseFloat(elStress.value)*0.96 + p.stress*0.04).toFixed(3));
+      draw();
+      anim = requestAnimationFrame(step);
+    } else {
+      draw();
+      holdTimer = setTimeout(()=>{ if(!playing) return; i = (i+1)%phases.length; step(); }, p.hold);
+    }
+  }
+  step();
+}
+
+playBtn.addEventListener('click',()=>{ playing ? stopAuto() : startAuto(); });
+
+// Stop autoplay whenever the user interacts manually
+['pointerdown','touchstart','mousedown'].forEach(evt=>{
+  [elC, elAI, elStress].forEach(el=> el.addEventListener(evt, stopAuto));
+});
+
+// Snapshot
+snapBtn.addEventListener('click',()=>{
+  const a = document.createElement('a');
+  a.download = 'statehood-sim.png';
+  a.href = canvas.toDataURL('image/png');
+  a.click();
+});
+
+// Reset
+resetBtn.addEventListener('click',()=>{
+  stopAuto();
+  elC.value = 0.60; elAI.value = 0.40; elStress.value = 0.35; draw();
+});
+
+// === Minimal Front-End Tests ===
+function runTests(){
+  const results = [];
+  const t = (name, fn)=>{ try { const ok = !!fn(); results.push({name, ok}); } catch(e){ results.push({name, ok:false, err:e}); } };
+
+  t('risk increases with centralization', ()=> risk(0.9) > risk(0.1));
+  t('AI raises stability near 0.85', ()=> stabilityAI(0.85,1) > stabilityBase(0.85));
+  t('stress reduces stability', ()=> applyStress(0.8,0.5) < 0.8);
+  t('draw() executes', ()=> { draw(); return true; });
+  t('controls exist', ()=> !!(playBtn && snapBtn && resetBtn));
+
+  // Render results
+  testResults.innerHTML = results.map(r=>
+    `<div class="test"><span>${r.name}</span><span class="${r.ok?'pass':'fail'}">${r.ok?'PASS':'FAIL'}</span></div>`
+  ).join('');
+}
+runTestsBtn.addEventListener('click', runTests);
+runTests();
+</script>
+</body>
+</html>
